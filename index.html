@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Organic SCAMPER Lab</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { font-family:'Cairo',sans-serif; direction: rtl; margin:0; background: linear-gradient(135deg,#00B894,#6C5CE7); color:#333;}
+header { display:flex; justify-content:space-between; align-items:center; padding:15px 30px; background:white; box-shadow:0 4px 10px rgba(0,0,0,0.1);}
+.stats span { margin:0 10px; font-weight:bold;}
+.container { padding:20px;}
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:15px; margin-top:20px;}
+.card { background:white; border-radius:20px; padding:20px; text-align:center; cursor:pointer; transition:0.3s; box-shadow:0 6px 15px rgba(0,0,0,0.15);}
+.card:hover { transform:translateY(-5px);}
+.options { display:none; margin-top:10px;}
+button { background:#00B894; border:none; padding:8px 12px; margin:5px; border-radius:10px; color:white; cursor:pointer;}
+button:hover { background:#019875;}
+.lab { margin-top:30px; background:white; padding:20px; border-radius:20px; box-shadow:0 6px 15px rgba(0,0,0,0.15);}
+.badges span { background:gold; padding:5px 10px; border-radius:10px; margin:5px; display:inline-block;}
+.challenge { margin-top:15px; padding:10px; background:#f1f2f6; border-radius:10px;}
+footer { text-align:center; margin-top:30px; padding:10px; font-size:14px;}
+input { padding:8px; border-radius:8px; border:1px solid #ccc; margin:5px;}
+.auth-box, .teacher-box { background:white; padding:20px; border-radius:15px; margin-top:20px; box-shadow:0 6px 15px rgba(0,0,0,0.15);}
+table { width:100%; border-collapse:collapse; margin-top:10px;}
+table, th, td { border:1px solid #ccc;}
+th, td { padding:8px; text-align:center;}
+.glow { animation: glow 1s ease-in-out; }
+@keyframes glow { 0%{box-shadow:0 0 5px gold;} 50%{box-shadow:0 0 15px gold;} 100%{box-shadow:0 0 5px gold;} }
+.icon { font-size:30px; margin:5px; display:inline-block; animation: bounce 1s infinite alternate; }
+@keyframes bounce { 0%{transform:translateY(0);} 100%{transform:translateY(-10px);} }
+canvas { margin-top:20px; background:white; border-radius:15px; padding:10px; }
+</style>
+</head>
+<body>
+
+<header>
+<div>🧪 Organic SCAMPER Lab</div>
+<div class="stats">
+<span>👩🏻‍🎓 الطالبة: <span id="studentName">---</span></span>
+<span>⭐ النقاط: <span id="points">0</span></span>
+<span>🏅 المستوى: <span id="level">1</span></span>
+</div>
+</header>
+
+<div class="auth-box" id="authBox">
+<h3>تسجيل الدخول / إنشاء حساب</h3>
+<input type="email" id="email" placeholder="البريد الإلكتروني"><br>
+<input type="password" id="password" placeholder="كلمة المرور"><br>
+<button onclick="register()">تسجيل</button>
+<button onclick="login()">دخول</button>
+</div>
+
+<div class="container" id="mainApp" style="display:none;">
+<h2>المركب الحالي:</h2>
+<div class="lab" id="labBox">
+<h3 id="compoundName">ميثان</h3>
+<p id="compoundFormula">CH₄</p>
+<div class="challenge" id="challengeBox"></div>
+<div class="badges" id="badges"></div>
+<button onclick="exportPDF()">تحميل التقرير PDF</button>
+</div>
+
+<h2>أدوات SCAMPER</h2>
+<div class="grid">
+<div class="card" onclick="toggle('s')">Substitute
+<div class="options" id="s"><span class="icon">🔄</span>
+<button onclick="subOH()">OH</button>
+<button onclick="subCl()">Cl</button>
+</div>
+</div>
+<div class="card" onclick="toggle('c')">Combine
+<div class="options" id="c"><span class="icon">🧬</span>
+<button onclick="addCarbon()">إضافة كربون</button>
+</div>
+</div>
+<div class="card" onclick="toggle('m')">Modify
+<div class="options" id="m"><span class="icon">✏️</span>
+<button onclick="addDoubleBond()">رابطة مزدوجة</button>
+</div>
+</div>
+<div class="card" onclick="toggle('e')">Eliminate
+<div class="options" id="e"><span class="icon">❌</span>
+<button onclick="removeH2()">حذف H₂</button>
+</div>
+</div>
+<div class="card" onclick="toggle('r')">Rearrange
+<div class="options" id="r"><span class="icon">🔀</span>
+<button onclick="isomer()">أيزومر</button>
+</div>
+</div>
+</div>
+
+<h2>مؤشر الإبداع</h2>
+<canvas id="creativityChart" width="400" height="200"></canvas>
+
+<div class="teacher-box">
+<h2>لوحة المعلمة</h2>
+<button onclick="exportTeacherPDF()">تحميل التقرير كامل PDF</button>
+<table>
+<thead><tr><th>الطالبة</th><th>النقاط</th><th>المستوى</th><th>عدد الأدوات</th></tr></thead>
+<tbody id="teacherTable"></tbody>
+</table>
+</div>
+</div>
+
+<footer>
+تصميم احترافي لمسابقة موهبة 🎓✨
+</footer>
+
+<script>
+// ---------------- Firebase Config ----------------
+// استبدلي هذا الجزء بالقيم من Firebase config الخاصة بك
+const firebaseConfig = {
+apiKey: "AIzaSyD0XXXXXX-XXXXXX",
+authDomain: "organiclab-12345.firebaseapp.com",
+projectId: "organiclab-12345",
+storageBucket: "organiclab-12345.appspot.com",
+messagingSenderId: "1234567890",
+appId: "1:1234567890:web:abcdef123456"
+};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const db=firebase.firestore();
+
+// ---------------- Auth ----------------
+let currentUser=null;
+auth.onAuthStateChanged(user=>{
+if(user){
+currentUser=user;
+document.getElementById("studentName").innerText=user.email;
+document.getElementById("authBox").style.display="none";
+document.getElementById("mainApp").style.display="block";
+loadProgress();
+loadTeacherPanel();
+}
+});
+
+function register(){
+let email=document.getElementById("email").value;
+let password=document.getElementById("password").value;
+auth.createUserWithEmailAndPassword(email,password)
+.then(()=>alert("تم التسجيل بنجاح"))
+.catch(e=>alert(e.message));
+}
+
+function login(){
+let email=document.getElementById("email").value;
+let password=document.getElementById("password").value;
+auth.signInWithEmailAndPassword(email,password)
+.then(()=>alert("تم تسجيل الدخول"))
+.catch(e=>alert(e.message));
+}
+
+// ---------------- Compound Engine ----------------
+let compound={c:1,h:4,group:null,doubleBonds:0}, points=0,level=1, usedTools=new Set();
+function updateDisplay(){
+document.getElementById("compoundFormula").innerText="C"+compound.c+"H"+compound.h+(compound.group?compound.group:"");
+document.getElementById("compoundName").innerText="مركب عضوي مطور";
+glowEffect(); updateChart();
+}
+function addPoints(p){points+=p; document.getElementById("points").innerText=points; checkLevel(); checkBadges(); saveProgress();}
+function checkLevel(){if(points>=200){level=3;} else if(points>=100){level=2;} document.getElementById("level").innerText=level;}
+function checkBadges(){if(usedTools.size>=4){document.getElementById("badges").innerHTML="<span>🏅 عبقرية سكامبر</span>";}}
+function glowEffect(){let lab=document.getElementById("labBox"); lab.classList.add("glow"); setTimeout(()=>lab.classList.remove("glow"),1000);}
+function toggle(id){let x=document.getElementById(id); x.style.display=x.style.display==="block"?"none":"block";}
+function subOH(){ if(compound.h>0){compound.h--; compound.group="OH"; usedTools.add("S"); addPoints(25); updateDisplay();} }
+function subCl(){ if(compound.h>0){compound.h--; compound.group="Cl"; usedTools.add("S"); addPoints(20); updateDisplay();} }
+function addCarbon(){ compound.c++; compound.h+=2; usedTools.add("C"); addPoints(30); updateDisplay(); }
+function addDoubleBond(){ if(compound.h>=2){compound.doubleBonds++; compound.h-=2; usedTools.add("M"); addPoints(35); updateDisplay(); } }
+function removeH2(){ if(compound.h>=2){compound.h-=2; usedTools.add("E"); addPoints(15); updateDisplay(); } }
+function isomer(){ usedTools.add("R"); addPoints(40); updateDisplay(); alert("🎉 تم تكوين أيزومر!");}
+
+// ---------------- Challenge ----------------
+function generateChallenge(){const challenges=["كوّني مركب يحتوي 3 كربونات","أضيفي مجموعة وظيفية","استخدمي 3 أدوات مختلفة"];document.getElementById("challengeBox").innerText="🎯 التحدي: "+challenges[Math.floor(Math.random()*challenges.length)];}
+generateChallenge();
+
+// ---------------- Save / Load ----------------
+function saveProgress(){if(currentUser){db.collection("students").doc(currentUser.uid).set({points:points, level:level, c:compound.c, h:compound.h, group:compound.group, tools:Array.from(usedTools)});}}
+function loadProgress(){db.collection("students").doc(currentUser.uid).get().then(doc=>{if(doc.exists){let data=doc.data(); points=data.points||0; level=data.level||1; compound.c=data.c||1; compound.h=data.h||4; compound.group=data.group||null; usedTools=new Set(data.tools||[]); updateDisplay(); document.getElementById("points").innerText=points; document.getElementById("level").innerText=level; checkBadges();}});}
+
+// ---------------- Teacher Panel ----------------
+function loadTeacherPanel(){db.collection("students").orderBy("points","desc").get().then(snapshot=>{let table=""; snapshot.forEach(doc=>{let d=doc.data(); table+=`<tr><td>${doc.id}</td><td>${d.points||0}</td><td>${d.level||1}</td><td>${(d.tools||[]).length}</td></tr>`;}); document.getElementById("teacherTable").innerHTML=table;});}
+
+// ---------------- PDF ----------------
+function exportPDF(){const { jsPDF } = window.jspdf; const doc = new jsPDF(); doc.text("تقرير Organic SCAMPER Lab",10,10); doc.text("الطالبة: "+currentUser.email,10,20); doc.text("النقاط: "+points,10,30); doc.text("المستوى: "+level,10,40); doc.text("الصيغة: C"+compound.c+"H"+compound.h+(compound.group?compound.group:""),10,50); doc.save("report.pdf");}
+function exportTeacherPDF(){const { jsPDF } = window.jspdf; const doc = new jsPDF(); doc.text("لوحة المعلمة - Organic SCAMPER Lab",10,10); db.collection("students").orderBy("points","desc").get().then(snapshot=>{let y=20; snapshot.forEach(doc=>{let d=doc.data(); doc.text(`${doc.id} - نقاط:${d.points||0} - مستوى:${d.level||1} - أدوات:${(d.tools||[]).length}`,10,y); y+=10;}); doc.save("TeacherPanel.pdf");});}
+
+// ---------------- Creativity Chart ----------------
+const ctx=document.getElementById('creativityChart').getContext('2d');
+const creativityChart=new Chart(ctx,{type:'bar',data:{labels:['تنوع الأدوات','مستوى التعقيد','صحة التكوين','عدد الخطوات'],datasets:[{label:'مؤشر الإبداع',data:[0,0,0,0],backgroundColor:['#6C5CE7','#00B894','#FDCB6E','#0984E3']}]},options:{responsive:true,scales:{y:{beginAtZero:true,max:100}}}});
+function updateChart(){let toolScore=Math.min(usedTools.size*25,100); let complexity=Math.min(level*30,100); let correctness=Math.min(points,100); let steps=Math.min(compound.c*10,100); creativityChart.data.datasets[0].data=[toolScore,complexity,correctness,steps]; creativityChart.update();}
+</script>
+
+</body>
+</html>
